@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CORO 500 Años · Presentación 3D Corporativa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Unbounded:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="studio-backdrop" aria-hidden="true"></div>
+  <canvas id="webgl-canvas" aria-label="Visor 3D interactivo de Agenda Corporativa y Bolígrafo CORO 500 Años"></canvas>
+
+  <!-- Pantalla de carga -->
+  <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
+    <div class="loading-card">
+      <div class="loading-badge">CORO · 500 AÑOS</div>
+      <h2 class="loading-title">Preparando estudio 3D</h2>
+      <p id="loading-status" class="loading-status">Cargando texturas de alta resolución…</p>
+      <div class="loading-bar-track">
+        <div id="loading-bar-fill" class="loading-bar-fill"></div>
+      </div>
+      <p id="loading-error" class="loading-error" hidden></p>
+    </div>
+  </div>
+
+  <!-- Botón discreto para restaurar UI -->
+  <button
+    id="btn-show-ui"
+    class="btn-restore-ui"
+    type="button"
+    hidden
+    aria-label="Mostrar interfaz de controles"
+  >
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+    <span>Mostrar UI</span>
+  </button>
+
+  <!-- Interfaz principal -->
+  <div id="ui-layer" class="ui-layer">
+    <header class="hud-header">
+      <div class="brand-block">
+        <span class="brand-badge">CORO 500 AÑOS · PRESENTACIÓN 3D</span>
+        <h1 class="brand-title">Agenda Corporativa y Bolígrafo</h1>
+        <p id="product-subtitle" class="brand-subtitle">
+          A5 153×215 mm · Lomo 20 mm · Bolígrafo UV 50×7 mm · CMYK 300 PPI
+        </p>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-capture" class="action-btn action-btn-primary" type="button" title="Descargar imagen PNG en alta definición">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+          <span>Captura HD</span>
+        </button>
+        <button id="btn-hide-ui" class="action-btn" type="button" title="Ocultar controles para vista limpia">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
+          <span>Ocultar UI</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="interaction-hint" aria-hidden="true">
+      Arrastra para orbitar · Rueda o pellizco para zoom · Doble clic para restablecer
+    </div>
+
+    <footer class="control-dock" role="region" aria-label="Controles del visor 3D">
+      <!-- Fila 1: Selector de Producto -->
+      <div class="dock-row dock-row-products">
+        <span class="row-label">Producto</span>
+        <div class="pill-group" role="tablist" aria-label="Seleccionar producto">
+          <button class="pill-btn is-active" data-product="hardcover" type="button" role="tab" aria-selected="true">
+            Kit Tapa Dura
+          </button>
+          <button class="pill-btn" data-product="wireo" type="button" role="tab" aria-selected="false">
+            Kit Anillada
+          </button>
+          <button class="pill-btn" data-product="pen" type="button" role="tab" aria-selected="false">
+            Solo Bolígrafo
+          </button>
+        </div>
+      </div>
+
+      <!-- Fila 2: Vistas de Cámara -->
+      <div class="dock-row dock-row-views">
+        <span class="row-label">Vista</span>
+        <div class="pill-group" role="group" aria-label="Vistas de cámara">
+          <button class="pill-btn pill-btn-subtle is-active" data-view="studio" type="button">Estudio</button>
+          <button class="pill-btn pill-btn-subtle" data-view="front" type="button">Portada</button>
+          <button class="pill-btn pill-btn-subtle" data-view="back" type="button">Contraportada</button>
+          <button class="pill-btn pill-btn-subtle" data-view="spine" type="button">Lomo</button>
+          <button class="pill-btn pill-btn-subtle" data-view="pen" type="button">Bolígrafo</button>
+        </div>
+      </div>
+
+      <!-- Fila 3: Controles Maleables -->
+      <div class="dock-row dock-row-controls">
+        <div id="open-control-wrap" class="slider-control">
+          <label for="slider-open" class="slider-label">
+            <span>Abrir agenda</span>
+            <output id="open-value" for="slider-open">0°</output>
+          </label>
+          <input
+            id="slider-open"
+            class="range-input"
+            type="range"
+            min="0"
+            max="125"
+            step="1"
+            value="0"
+          />
+        </div>
+
+        <div class="control-actions">
+          <button id="btn-pen-click" class="toggle-btn" type="button" aria-pressed="false">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="pen-click-label">Accionar bolígrafo</span>
+          </button>
+
+          <div class="lighting-control" aria-label="Preset de iluminación">
+            <span class="lighting-label">Iluminación</span>
+            <div class="segmented-group">
+              <button class="seg-btn is-active" data-light="studio" type="button">Estudio</button>
+              <button class="seg-btn" data-light="dramatic" type="button">Dramática</button>
+              <button class="seg-btn" data-light="soft" type="button">Suave</button>
+            </div>
+          </div>
+
+          <button id="btn-autorotate" class="toggle-btn is-active" type="button" aria-pressed="true">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Giro auto</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
