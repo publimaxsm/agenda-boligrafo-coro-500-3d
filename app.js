@@ -41,9 +41,9 @@ const SPECS = {
 // ============================================================================
 const state = {
   product: 'hardcover', // 'hardcover' | 'wireo' | 'pen'
-  view: 'studio',       // 'studio' | 'front' | 'back' | 'spine' | 'pen'
+  view: 'studio',       // 'studio' | 'front' | 'interior' | 'back' | 'spine' | 'pen'
   lighting: 'studio',   // 'studio' | 'dramatic' | 'soft'
-  openAngleDeg: 0,      // 0 .. 125
+  openAngleDeg: 0,      // 0 .. 145
   penClicked: false,
   autoRotate: true,
   uiHidden: false
@@ -856,6 +856,50 @@ const animRefs = {
   penClickerGroup: null
 };
 
+function createBookCoverMaterials(textures, pbr, clearcoat = 0.14, roughness = 0.44) {
+  const mattePaperBase = {
+    roughness,
+    metalness: 0.03,
+    bumpMap: pbr.paper.bumpMap,
+    bumpScale: 0.0025,
+    roughnessMap: pbr.paper.roughnessMap,
+    clearcoat,
+    clearcoatRoughness: 0.50
+  };
+
+  const innerPaperBase = {
+    roughness,
+    metalness: 0.03,
+    bumpMap: pbr.paper.bumpMap,
+    bumpScale: 0.0025,
+    roughnessMap: pbr.paper.roughnessMap,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.45
+  };
+
+  return {
+    mattePaperBase,
+    frontMat: new THREE.MeshPhysicalMaterial({ ...mattePaperBase, map: textures.exteriorFront }),
+    backMat: new THREE.MeshPhysicalMaterial({ ...mattePaperBase, map: textures.exteriorBack }),
+    innerLeftMat: new THREE.MeshPhysicalMaterial({ ...innerPaperBase, map: textures.interiorLeft }),
+    innerRightMat: new THREE.MeshPhysicalMaterial({ ...innerPaperBase, map: textures.interiorRight }),
+    whiteEdgeMat: new THREE.MeshPhysicalMaterial({
+      color: 0xf1f3f6,
+      roughness: 0.5,
+      metalness: 0.02,
+      bumpMap: pbr.paper.bumpMap,
+      bumpScale: 0.002
+    }),
+    navyEdgeMat: new THREE.MeshPhysicalMaterial({
+      color: 0x08233f,
+      roughness: 0.52,
+      metalness: 0.02,
+      bumpMap: pbr.paper.bumpMap,
+      bumpScale: 0.002
+    })
+  };
+}
+
 // ============================================================================
 // 1. Agenda Tapa Dura A5
 // ============================================================================
@@ -868,48 +912,20 @@ function buildHardcoverBook(textures, pbr) {
   tiltPivot.rotation.x = -BOOK_TILT_RAD;
   hardcoverGroup.add(tiltPivot);
 
-  const mattePaperBase = {
-    roughness: 0.44,
-    metalness: 0.03,
-    bumpMap: pbr.paper.bumpMap,
-    bumpScale: 0.0025,
-    roughnessMap: pbr.paper.roughnessMap,
-    clearcoat: 0.14,
-    clearcoatRoughness: 0.52
-  };
+  const {
+    mattePaperBase,
+    frontMat,
+    backMat,
+    innerLeftMat,
+    innerRightMat,
+    whiteEdgeMat,
+    navyEdgeMat
+  } = createBookCoverMaterials(textures, pbr, 0.14, 0.44);
 
-  const endpaperMat = new THREE.MeshPhysicalMaterial({
-    color: 0x08233f,
-    roughness: 0.72,
-    metalness: 0.02,
-    bumpMap: pbr.paper.bumpMap,
-    bumpScale: 0.003
-  });
-
-  const whiteEdgeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf1f3f6,
-    roughness: 0.5,
-    metalness: 0.02,
-    bumpMap: pbr.paper.bumpMap,
-    bumpScale: 0.002
-  });
-
-  const navyEdgeMat = new THREE.MeshPhysicalMaterial({
-    color: 0x08233f,
-    roughness: 0.52,
-    metalness: 0.02,
-    bumpMap: pbr.paper.bumpMap,
-    bumpScale: 0.002
-  });
-
-  // Portada (+Z exterior, guarda azul interior)
-  const frontMat = new THREE.MeshPhysicalMaterial({
-    ...mattePaperBase,
-    map: textures.hardFront
-  });
+  // Portada (+Z exterior, -Z interior izquierdo 500 AÑOS CORO)
   const frontCoverMesh = new THREE.Mesh(
     new THREE.BoxGeometry(W, H, coverT),
-    [whiteEdgeMat, whiteEdgeMat, whiteEdgeMat, whiteEdgeMat, frontMat, endpaperMat]
+    [whiteEdgeMat, whiteEdgeMat, whiteEdgeMat, whiteEdgeMat, frontMat, innerLeftMat]
   );
   frontCoverMesh.position.set(W / 2, H / 2, 0);
   frontCoverMesh.castShadow = true;
@@ -921,14 +937,10 @@ function buildHardcoverBook(textures, pbr) {
   tiltPivot.add(frontPivot);
   animRefs.hardcoverPivot = frontPivot;
 
-  // Contraportada (-Z exterior, texto correcto sin espejar)
-  const backMat = new THREE.MeshPhysicalMaterial({
-    ...mattePaperBase,
-    map: textures.hardBack
-  });
+  // Contraportada (-Z exterior azul marino, +Z interior derecho Cacique Manaure)
   const backCoverMesh = new THREE.Mesh(
     new THREE.BoxGeometry(W, H, coverT),
-    [navyEdgeMat, navyEdgeMat, navyEdgeMat, navyEdgeMat, endpaperMat, backMat]
+    [navyEdgeMat, navyEdgeMat, navyEdgeMat, navyEdgeMat, innerRightMat, backMat]
   );
   backCoverMesh.position.set(0, H / 2, -D / 2 + coverT / 2);
   backCoverMesh.castShadow = true;
@@ -993,11 +1005,6 @@ function buildHardcoverBook(textures, pbr) {
     bumpScale: 0.003,
     roughness: 0.82
   });
-  const innerPageMat = new THREE.MeshStandardMaterial({
-    map: pbr.innerPage,
-    roughness: 0.86,
-    metalness: 0.0
-  });
   const spineBlockMat = new THREE.MeshStandardMaterial({
     color: 0xe9e1d2,
     roughness: 0.9
@@ -1005,7 +1012,7 @@ function buildHardcoverBook(textures, pbr) {
 
   const pageBlock = new THREE.Mesh(
     new THREE.BoxGeometry(pageW, pageH, pageD),
-    [edgeVertMat, spineBlockMat, edgeHorizMat, edgeHorizMat, innerPageMat, edgeHorizMat]
+    [edgeVertMat, spineBlockMat, edgeHorizMat, edgeHorizMat, innerRightMat, edgeHorizMat]
   );
   pageBlock.position.set(blockX, H / 2, 0);
   pageBlock.castShadow = true;
@@ -1065,33 +1072,19 @@ function buildWireOBook(textures, pbr) {
   tiltPivot.rotation.x = -BOOK_TILT_RAD;
   wireoGroup.add(tiltPivot);
 
-  const mattePaperBase = {
-    roughness: 0.42,
-    metalness: 0.03,
-    bumpMap: pbr.paper.bumpMap,
-    bumpScale: 0.0024,
-    roughnessMap: pbr.paper.roughnessMap,
-    clearcoat: 0.16,
-    clearcoatRoughness: 0.48
-  };
+  const {
+    frontMat,
+    backMat,
+    innerLeftMat,
+    innerRightMat,
+    whiteEdgeMat,
+    navyEdgeMat
+  } = createBookCoverMaterials(textures, pbr, 0.16, 0.42);
 
-  const endpaperMat = new THREE.MeshPhysicalMaterial({
-    color: 0x08233f,
-    roughness: 0.72,
-    bumpMap: pbr.paper.bumpMap,
-    bumpScale: 0.003
-  });
-  const whiteEdgeMat = new THREE.MeshPhysicalMaterial({ color: 0xf1f3f6, roughness: 0.5 });
-  const navyEdgeMat = new THREE.MeshPhysicalMaterial({ color: 0x08233f, roughness: 0.52 });
-
-  // Tapa frontal anillada
-  const frontMat = new THREE.MeshPhysicalMaterial({
-    ...mattePaperBase,
-    map: textures.wireFront
-  });
+  // Tapa frontal anillada (+Z exterior, -Z interior izquierdo 500 AÑOS CORO)
   const frontCoverMesh = new THREE.Mesh(
     new THREE.BoxGeometry(W, H, coverT),
-    [whiteEdgeMat, whiteEdgeMat, whiteEdgeMat, whiteEdgeMat, frontMat, endpaperMat]
+    [whiteEdgeMat, whiteEdgeMat, whiteEdgeMat, whiteEdgeMat, frontMat, innerLeftMat]
   );
   frontCoverMesh.position.set(W / 2 - 0.04, H / 2, 0);
   frontCoverMesh.castShadow = true;
@@ -1103,14 +1096,10 @@ function buildWireOBook(textures, pbr) {
   tiltPivot.add(frontPivot);
   animRefs.wireoPivot = frontPivot;
 
-  // Contraportada anillada
-  const backMat = new THREE.MeshPhysicalMaterial({
-    ...mattePaperBase,
-    map: textures.wireBack
-  });
+  // Contraportada anillada (-Z exterior azul marino, +Z interior derecho Cacique Manaure)
   const backCoverMesh = new THREE.Mesh(
     new THREE.BoxGeometry(W, H, coverT),
-    [navyEdgeMat, navyEdgeMat, navyEdgeMat, navyEdgeMat, endpaperMat, backMat]
+    [navyEdgeMat, navyEdgeMat, navyEdgeMat, navyEdgeMat, innerRightMat, backMat]
   );
   backCoverMesh.position.set(0, H / 2, -D / 2 + coverT / 2);
   backCoverMesh.castShadow = true;
@@ -1131,14 +1120,10 @@ function buildWireOBook(textures, pbr) {
     bumpScale: 0.003,
     roughness: 0.82
   });
-  const innerPageMat = new THREE.MeshStandardMaterial({
-    map: pbr.innerPage,
-    roughness: 0.86
-  });
 
   const pageBlock = new THREE.Mesh(
     new THREE.BoxGeometry(pageW, pageH, pageD),
-    [edgeVertMat, edgeVertMat, edgeHorizMat, edgeHorizMat, innerPageMat, edgeHorizMat]
+    [edgeVertMat, edgeVertMat, edgeHorizMat, edgeHorizMat, innerRightMat, edgeHorizMat]
   );
   pageBlock.position.set(blockX, H / 2, 0);
   pageBlock.castShadow = true;
@@ -1459,6 +1444,10 @@ function getCameraPreset(product, view) {
   switch (view) {
     case 'front':
       return { pos: [-0.28, 1.82, 4.75], target: [-0.32, 1.56, 0.1] };
+    case 'interior':
+      return product === 'wireo'
+        ? { pos: [-1.24, 2.32, 6.05], target: [-1.24, 1.60, 0.32] }
+        : { pos: [-1.28, 2.32, 6.05], target: [-1.28, 1.60, 0.32] };
     case 'back':
       return { pos: [-0.34, 1.72, -4.65], target: [-0.34, 1.54, 0.0] };
     case 'spine':
@@ -1537,9 +1526,28 @@ function updateViewButtons(activeView) {
   });
 }
 
+function setOpenAngle(deg) {
+  const clamped = THREE.MathUtils.clamp(Math.round(deg), 0, 145);
+  state.openAngleDeg = clamped;
+  sliderOpen.value = String(clamped);
+  openValue.textContent = `${clamped}°`;
+  poseAnim.targetOpenRad = THREE.MathUtils.degToRad(clamped);
+}
+
 function setView(nextView) {
   state.view = nextView;
   updateViewButtons(nextView);
+
+  if (state.product !== 'pen') {
+    if (nextView === 'interior') {
+      setOpenAngle(138);
+    } else if (nextView === 'front' || nextView === 'back' || nextView === 'spine') {
+      if (state.openAngleDeg !== 0) {
+        setOpenAngle(0);
+      }
+    }
+  }
+
   transitionCameraTo(state.product, nextView);
 }
 
@@ -1603,10 +1611,7 @@ lightButtons.forEach((btn) => {
 });
 
 sliderOpen.addEventListener('input', (e) => {
-  const deg = Number(e.target.value);
-  state.openAngleDeg = deg;
-  openValue.textContent = `${deg}°`;
-  poseAnim.targetOpenRad = THREE.MathUtils.degToRad(deg);
+  setOpenAngle(Number(e.target.value));
 });
 
 btnPenClick.addEventListener('click', () => {
@@ -1663,29 +1668,29 @@ window.addEventListener('resize', () => {
 async function init() {
   try {
     const [
-      hardFront,
+      exteriorFront,
       hardSpine,
-      hardBack,
-      wireFront,
-      wireBack,
+      exteriorBack,
+      interiorLeft,
+      interiorRight,
       penBody,
       penClip
     ] = await Promise.all([
-      loadColorTexture('textures/tapa_dura_portada.png'),
-      loadColorTexture('textures/tapa_dura_lomo.png'),
-      loadColorTexture('textures/tapa_dura_contraportada.png'),
-      loadColorTexture('textures/tapa_frontal_anillada.png'),
-      loadColorTexture('textures/contraportada_anillada.png'),
-      loadColorTexture('textures/boligrafo_cuerpo.png'),
-      loadColorTexture('textures/boligrafo_clip.png')
+      loadColorTexture('textures/tapa_frontal_anillada.png?v=2'),
+      loadColorTexture('textures/tapa_dura_lomo.png?v=2'),
+      loadColorTexture('textures/contraportada_anillada.png?v=2'),
+      loadColorTexture('textures/tapa_dura_contraportada.png?v=2'),
+      loadColorTexture('textures/tapa_dura_portada.png?v=2'),
+      loadColorTexture('textures/boligrafo_cuerpo.png?v=2'),
+      loadColorTexture('textures/boligrafo_clip.png?v=2')
     ]);
 
     const textures = {
-      hardFront,
+      exteriorFront,
       hardSpine,
-      hardBack,
-      wireFront,
-      wireBack,
+      exteriorBack,
+      interiorLeft,
+      interiorRight,
       penBody,
       penClip
     };
@@ -1732,36 +1737,25 @@ async function init() {
         }
       }
 
-      // 2. Apertura suave de tapas y hoja flexible
+      // 2. Apertura suave de tapas (hojas curvas ocultas para despejar 100% la guarda interior)
       poseAnim.openRad = THREE.MathUtils.lerp(
         poseAnim.openRad,
         poseAnim.targetOpenRad,
         1 - Math.exp(-10 * dt)
       );
-      const openFactor = poseAnim.openRad / THREE.MathUtils.degToRad(125);
 
       if (animRefs.hardcoverPivot) {
         animRefs.hardcoverPivot.rotation.y = -poseAnim.openRad;
       }
-      if (animRefs.hardcoverLeafPivot && animRefs.hardcoverLeafMesh) {
-        const showLeaf = poseAnim.openRad > 0.06;
-        animRefs.hardcoverLeafPivot.visible = showLeaf;
-        if (showLeaf) {
-          animRefs.hardcoverLeafPivot.rotation.y = -poseAnim.openRad * 0.36;
-          animRefs.hardcoverLeafMesh.userData.updateCurl(openFactor);
-        }
+      if (animRefs.hardcoverLeafPivot) {
+        animRefs.hardcoverLeafPivot.visible = false;
       }
 
       if (animRefs.wireoPivot) {
         animRefs.wireoPivot.rotation.y = -poseAnim.openRad;
       }
-      if (animRefs.wireoLeafPivot && animRefs.wireoLeafMesh) {
-        const showLeaf = poseAnim.openRad > 0.06;
-        animRefs.wireoLeafPivot.visible = showLeaf;
-        if (showLeaf) {
-          animRefs.wireoLeafPivot.rotation.y = -poseAnim.openRad * 0.36;
-          animRefs.wireoLeafMesh.userData.updateCurl(openFactor);
-        }
+      if (animRefs.wireoLeafPivot) {
+        animRefs.wireoLeafPivot.visible = false;
       }
 
       // 3. Animación de accionamiento del bolígrafo (punta 4 mm + pulsador 3 mm)
