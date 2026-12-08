@@ -10,7 +10,7 @@ const BOOK_TILT_RAD = THREE.MathUtils.degToRad(BOOK_TILT_DEG);
 
 const SPECS = {
   hardcover: {
-    subtitle: 'A5 153×215 mm · Lomo 20 mm · Bolígrafo Dorado 50×7 mm · CMYK 300 PPI',
+    subtitle: 'A5 153×215 mm · Lomo 20 mm · Bolígrafo UV 50×7 mm · CMYK 300 PPI',
     W: 153 * MM, // 2.295
     H: 215 * MM, // 3.225
     D: 22 * MM,  // 0.330
@@ -20,7 +20,7 @@ const SPECS = {
     pageD: 17.0 * MM
   },
   wireo: {
-    subtitle: 'A5 153×215 mm · Doble Anillo Wire-O · Bolígrafo Dorado 50×7 mm · CMYK 300 PPI',
+    subtitle: 'A5 153×215 mm · Doble Anillo Wire-O · Bolígrafo UV 50×7 mm · CMYK 300 PPI',
     W: 153 * MM,
     H: 215 * MM,
     D: 20 * MM,  // 0.300
@@ -30,7 +30,7 @@ const SPECS = {
     pageD: 15.0 * MM
   },
   pen: {
-    subtitle: 'Bolígrafo Ejecutivo 142×10.8 mm · Grabado Dorado 50×7 mm · Clip 25×4 mm',
+    subtitle: 'Bolígrafo Ejecutivo 142×10.8 mm · Impresión UV 50×7 mm · Clip 25×4 mm',
     L: 142 * MM, // 2.130
     R: 5.4 * MM  // 0.081 (diámetro 10.8 mm)
   }
@@ -541,276 +541,6 @@ function createGripTexture() {
 }
 
 /**
- * 6. Texturas procedurales PBR de oro champán cepillado (map + roughnessMap + bumpMap)
- */
-function createBrushedGoldTextures() {
-  const size = 512;
-  const mapCanvas = createCanvas(size, size);
-  const roughCanvas = createCanvas(size, size);
-  const bumpCanvas = createCanvas(size, size);
-
-  const mCtx = mapCanvas.getContext('2d');
-  const rCtx = roughCanvas.getContext('2d');
-  const bCtx = bumpCanvas.getContext('2d');
-
-  const mImg = mCtx.createImageData(size, size);
-  const rImg = rCtx.createImageData(size, size);
-  const bImg = bCtx.createImageData(size, size);
-
-  let seed = 7751;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-
-  // Paleta oro cálido brillante de alto contraste: #d9a441 -> #f2c964 -> #fff0b5
-  const darkGold = [217, 164, 65];
-  const midGold = [242, 201, 100];
-  const brightGold = [255, 240, 181];
-
-  const rowBase = new Float32Array(size);
-  const rowPhase = new Float32Array(size);
-  const rowFreq = new Float32Array(size);
-  for (let y = 0; y < size; y++) {
-    rowBase[y] = rand();
-    rowPhase[y] = rand() * Math.PI * 2;
-    rowFreq[y] = 0.025 + rand() * 0.055;
-  }
-
-  for (let y = 0; y < size; y++) {
-    const base = rowBase[y];
-    const phase = rowPhase[y];
-    const freq = rowFreq[y];
-    const fineBand = Math.sin(y * 0.72) * 0.08 + Math.sin(y * 1.93) * 0.05;
-
-    for (let x = 0; x < size; x++) {
-      const idx = (y * size + x) * 4;
-      const streakWave = Math.sin(x * freq + phase) * 0.16 + Math.sin(x * freq * 0.37 - phase) * 0.09;
-      const micro = (rand() - 0.5) * 0.14;
-      const t = THREE.MathUtils.clamp(base * 0.72 + 0.14 + fineBand + streakWave + micro, 0, 1);
-
-      let r, g, b;
-      if (t < 0.5) {
-        const k = t * 2;
-        r = THREE.MathUtils.lerp(darkGold[0], midGold[0], k);
-        g = THREE.MathUtils.lerp(darkGold[1], midGold[1], k);
-        b = THREE.MathUtils.lerp(darkGold[2], midGold[2], k);
-      } else {
-        const k = (t - 0.5) * 2;
-        r = THREE.MathUtils.lerp(midGold[0], brightGold[0], k);
-        g = THREE.MathUtils.lerp(midGold[1], brightGold[1], k);
-        b = THREE.MathUtils.lerp(midGold[2], brightGold[2], k);
-      }
-
-      const grain = (rand() - 0.5) * 8;
-      mImg.data[idx] = THREE.MathUtils.clamp(Math.round(r + grain), 0, 255);
-      mImg.data[idx + 1] = THREE.MathUtils.clamp(Math.round(g + grain * 0.85), 0, 255);
-      mImg.data[idx + 2] = THREE.MathUtils.clamp(Math.round(b + grain * 0.65), 0, 255);
-      mImg.data[idx + 3] = 255;
-
-      // Roughness en rango 0.14..0.30 (estrías más pulidas en 0.14, micro-surcos en 0.30)
-      const roughNorm = THREE.MathUtils.clamp(0.14 + (1 - t) * 0.16 + (rand() - 0.5) * 0.02, 0.14, 0.30);
-      const roughVal = Math.round(roughNorm * 255);
-      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = roughVal;
-      rImg.data[idx + 3] = 255;
-
-      // Bump de grano metálico cepillado fino
-      const bumpVal = THREE.MathUtils.clamp(Math.round(128 + (t - 0.5) * 96 + (rand() - 0.5) * 20), 0, 255);
-      bImg.data[idx] = bImg.data[idx + 1] = bImg.data[idx + 2] = bumpVal;
-      bImg.data[idx + 3] = 255;
-    }
-  }
-
-  mCtx.putImageData(mImg, 0, 0);
-  rCtx.putImageData(rImg, 0, 0);
-  bCtx.putImageData(bImg, 0, 0);
-
-  const map = new THREE.CanvasTexture(mapCanvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.anisotropy = maxAnisotropy;
-
-  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
-  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
-  roughnessMap.anisotropy = maxAnisotropy;
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.anisotropy = maxAnisotropy;
-
-  return { map, roughnessMap, bumpMap };
-}
-
-/**
- * 7. Extractor de alphaMap, heightMap biselado y normalMap tangente Sobel desde máscara RGBA
- */
-function createGoldFoilMapsFromMask(rgbaTexture) {
-  const img = rgbaTexture.image;
-  const w = img.width;
-  const h = img.height;
-
-  const srcCanvas = createCanvas(w, h);
-  const srcCtx = srcCanvas.getContext('2d');
-  srcCtx.drawImage(img, 0, 0, w, h);
-  const srcData = srcCtx.getImageData(0, 0, w, h).data;
-
-  // CRÍTICO en Three.js: alphaMap lee canal G -> blanco puro (255,255,255) * alpha sobre negro (0,0,0)
-  const alphaCanvas = createCanvas(w, h);
-  const alphaCtx = alphaCanvas.getContext('2d');
-  const alphaImg = alphaCtx.createImageData(w, h);
-
-  for (let i = 0; i < w * h; i++) {
-    const a = srcData[i * 4 + 3];
-    const idx = i * 4;
-    alphaImg.data[idx] = a;
-    alphaImg.data[idx + 1] = a;
-    alphaImg.data[idx + 2] = a;
-    alphaImg.data[idx + 3] = 255;
-  }
-  alphaCtx.putImageData(alphaImg, 0, 0);
-
-  // Resolución optimizada para cálculo rápido de campo de altura biselado y normalMap Sobel
-  const nw = w > 1200 ? 1024 : 768;
-  const nh = Math.max(32, Math.round((h * nw) / w));
-
-  const sharpCanvas = createCanvas(nw, nh);
-  const sharpCtx = sharpCanvas.getContext('2d');
-  sharpCtx.drawImage(alphaCanvas, 0, 0, nw, nh);
-  const sharpData = sharpCtx.getImageData(0, 0, nw, nh).data;
-
-  const blurCanvas = createCanvas(nw, nh);
-  const blurCtx = blurCanvas.getContext('2d');
-  blurCtx.fillStyle = '#000000';
-  blurCtx.fillRect(0, 0, nw, nh);
-  blurCtx.filter = 'blur(3px)';
-  blurCtx.drawImage(alphaCanvas, 0, 0, nw, nh);
-  blurCtx.filter = 'none';
-  const blurData = blurCtx.getImageData(0, 0, nw, nh).data;
-
-  // Alpha suave expandido para sombra de contacto / hendidura bajo el relieve
-  const shadowCanvas = createCanvas(nw, nh);
-  const shadowCtx = shadowCanvas.getContext('2d');
-  shadowCtx.fillStyle = '#000000';
-  shadowCtx.fillRect(0, 0, nw, nh);
-  shadowCtx.filter = 'blur(2.5px)';
-  shadowCtx.drawImage(alphaCanvas, 0, 0, nw, nh);
-  shadowCtx.filter = 'none';
-  const shadowImg = shadowCtx.getImageData(0, 0, nw, nh);
-  for (let i = 0; i < nw * nh; i++) {
-    const idx = i * 4;
-    const boosted = THREE.MathUtils.clamp(Math.round(shadowImg.data[idx] * 1.45), 0, 255);
-    shadowImg.data[idx] = boosted;
-    shadowImg.data[idx + 1] = boosted;
-    shadowImg.data[idx + 2] = boosted;
-    shadowImg.data[idx + 3] = 255;
-  }
-  shadowCtx.putImageData(shadowImg, 0, 0);
-
-  // Campo de altura biselado: blur(3px) * máscara nítida + micro-grano cepillado horizontal
-  const height = new Float32Array(nw * nh);
-  const heightCanvas = createCanvas(nw, nh);
-  const heightCtx = heightCanvas.getContext('2d');
-  const heightImg = heightCtx.createImageData(nw, nh);
-
-  let seed = 9317;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-
-  for (let y = 0; y < nh; y++) {
-    const rowStreak = (rand() - 0.5) * 0.055;
-    for (let x = 0; x < nw; x++) {
-      const p = y * nw + x;
-      const idx = p * 4;
-      const sharpNorm = sharpData[idx] / 255;
-      const blurNorm = blurData[idx] / 255;
-      const bevel = Math.pow(blurNorm, 0.85) * sharpNorm;
-      const micro = (rowStreak + (rand() - 0.5) * 0.03) * bevel;
-      const hVal = THREE.MathUtils.clamp(bevel + micro, 0, 1);
-
-      height[p] = hVal;
-      const g = Math.round(hVal * 255);
-      heightImg.data[idx] = g;
-      heightImg.data[idx + 1] = g;
-      heightImg.data[idx + 2] = g;
-      heightImg.data[idx + 3] = 255;
-    }
-  }
-  heightCtx.putImageData(heightImg, 0, 0);
-
-  // Normal map RGB tangente (operador Sobel dx, dy con strength = 5.5)
-  const normalCanvas = createCanvas(nw, nh);
-  const normalCtx = normalCanvas.getContext('2d');
-  const normalImg = normalCtx.createImageData(nw, nh);
-  const strength = 5.5;
-
-  for (let y = 0; y < nh; y++) {
-    const ym = Math.max(0, y - 1);
-    const yp = Math.min(nh - 1, y + 1);
-    for (let x = 0; x < nw; x++) {
-      const xm = Math.max(0, x - 1);
-      const xp = Math.min(nw - 1, x + 1);
-
-      const tl = height[ym * nw + xm];
-      const t = height[ym * nw + x];
-      const tr = height[ym * nw + xp];
-      const l = height[y * nw + xm];
-      const r = height[y * nw + xp];
-      const bl = height[yp * nw + xm];
-      const b = height[yp * nw + x];
-      const br = height[yp * nw + xp];
-
-      const dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
-      const dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
-
-      let nx = -dx * strength;
-      let ny = dy * strength;
-      let nz = 1.0;
-      const invLen = 1 / Math.hypot(nx, ny, nz);
-      nx *= invLen;
-      ny *= invLen;
-      nz *= invLen;
-
-      const idx = (y * nw + x) * 4;
-      normalImg.data[idx] = Math.round((nx * 0.5 + 0.5) * 255);
-      normalImg.data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-      normalImg.data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
-      normalImg.data[idx + 3] = 255;
-    }
-  }
-  normalCtx.putImageData(normalImg, 0, 0);
-
-  const alphaMap = new THREE.CanvasTexture(alphaCanvas);
-  alphaMap.anisotropy = maxAnisotropy;
-  alphaMap.generateMipmaps = true;
-  alphaMap.minFilter = THREE.LinearMipmapLinearFilter;
-  alphaMap.magFilter = THREE.LinearFilter;
-
-  const shadowAlphaMap = new THREE.CanvasTexture(shadowCanvas);
-  shadowAlphaMap.anisotropy = maxAnisotropy;
-  shadowAlphaMap.generateMipmaps = true;
-  shadowAlphaMap.minFilter = THREE.LinearMipmapLinearFilter;
-  shadowAlphaMap.magFilter = THREE.LinearFilter;
-
-  const heightMap = new THREE.CanvasTexture(heightCanvas);
-  heightMap.colorSpace = THREE.NoColorSpace;
-  heightMap.anisotropy = maxAnisotropy;
-  heightMap.generateMipmaps = true;
-  heightMap.minFilter = THREE.LinearMipmapLinearFilter;
-  heightMap.magFilter = THREE.LinearFilter;
-
-  const normalMap = new THREE.CanvasTexture(normalCanvas);
-  normalMap.colorSpace = THREE.NoColorSpace;
-  normalMap.anisotropy = maxAnisotropy;
-  normalMap.generateMipmaps = true;
-  normalMap.minFilter = THREE.LinearMipmapLinearFilter;
-  normalMap.magFilter = THREE.LinearFilter;
-
-  return { alphaMap, normalMap, heightMap, shadowAlphaMap };
-}
-
-/**
  * Cabezada tejida (headband azul/dorado) para extremos del lomo
  */
 function createHeadbandTexture() {
@@ -1005,10 +735,10 @@ function createFlexibleLeafMesh(width, height, material) {
 /**
  * Parche cilíndrico curvo exacto para impresión UV en el cuerpo del bolígrafo (50 × 7 mm)
  * Orientado en cara +Z; al rotar penPoseGroup.rotation.z = -PI/2 (punta a -X, pulsador a +X):
- *   -Y (abajo/punta, izquierda en pantalla) -> u = 0 ("500 AÑOS")
- *   +Y (arriba/clicker, derecha en pantalla) -> u = 1 ("CORO")
- *   -X (arriba en pantalla) -> v = 1 (parte superior de las letras)
- *   +X (abajo en pantalla)  -> v = 0 (base de las letras)
+ *   -Y (izquierda en pantalla) -> u = 0 ("C" de CORO)
+ *   +Y (derecha en pantalla)   -> u = 1 ("O" de CORO)
+ *   -X (arriba en pantalla)    -> v = 1 (parte superior de las letras)
+ *   +X (abajo en pantalla)     -> v = 0 (base de las letras)
  */
 function createPenBarrelPatchGeometry(radius, lengthY, arcAngle, segTheta = 28, segY = 4) {
   const positions = [];
@@ -1050,8 +780,11 @@ function createPenBarrelPatchGeometry(radius, lengthY, arcAngle, segTheta = 28, 
 
 /**
  * Placa frontal plana del clip (25 × 4 mm) orientada hacia -Z
- * UVs alineados con el barril: +Y (pulsador) -> u=1 ("CORO"), -Y (punta) -> u=0 ("500")
- * Mirando desde -Z con +Y arriba: izquierda es +X -> v=1, derecha es -X -> v=0
+ * Mirando desde -Z con penPoseGroup.rotation.z = -Math.PI / 2:
+ *   +Y local (izquierda en pantalla) -> u = 0 ("500")
+ *   -Y local (derecha en pantalla)   -> u = 1 ("QUINTO CENTENARIO DE LA CIUDAD")
+ *   -X local (arriba en pantalla)    -> v = 1
+ *   +X local (abajo en pantalla)     -> v = 0
  */
 function createPenClipPlaqueGeometry(widthX, heightY) {
   const geo = new THREE.PlaneGeometry(widthX, heightY);
@@ -1063,8 +796,8 @@ function createPenClipPlaqueGeometry(widthX, heightY) {
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i);
     const y = posAttr.getY(i);
-    const u = y > 0 ? 1 : 0;
-    const v = x > 0 ? 1 : 0;
+    const u = y > 0 ? 0 : 1;
+    const v = x < 0 ? 1 : 0;
     uvAttr.setXY(i, u, v);
   }
   uvAttr.needsUpdate = true;
@@ -1499,59 +1232,8 @@ function buildWireOBook(textures, pbr) {
 }
 
 // ============================================================================
-// 3. Bolígrafo Ejecutivo Corporativo (142 mm × 10.8 mm) con Relieve Dorado 3D
+// 3. Bolígrafo Ejecutivo Corporativo (142 mm × 10.8 mm) con Impresión UV Plana
 // ============================================================================
-function createEmbossedGoldMaterial(pbr, foilMaps) {
-  return new THREE.MeshPhysicalMaterial({
-    color: 0xffe494,
-    map: pbr.brushedGold.map,
-    alphaMap: foilMaps.alphaMap,
-    transparent: true,
-    alphaTest: 0.12,
-    depthWrite: true,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-    normalMap: foilMaps.normalMap,
-    normalScale: new THREE.Vector2(2.2, 2.2),
-    metalness: 0.72,
-    roughness: 0.22,
-    roughnessMap: pbr.brushedGold.roughnessMap,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.12,
-    emissive: 0x6e4d12,
-    emissiveIntensity: 0.34,
-    envMapIntensity: 2.6
-  });
-}
-
-function createEmbossedFlankMaterial(alphaMap) {
-  return new THREE.MeshPhysicalMaterial({
-    color: 0xc99335,
-    metalness: 0.80,
-    roughness: 0.30,
-    emissive: 0x3b2706,
-    emissiveIntensity: 0.25,
-    alphaMap,
-    transparent: true,
-    alphaTest: 0.18,
-    depthWrite: true
-  });
-}
-
-function createEmbossedShadowMaterial(shadowAlphaMap) {
-  return new THREE.MeshBasicMaterial({
-    color: 0x020912,
-    alphaMap: shadowAlphaMap,
-    transparent: true,
-    opacity: 0.45,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1
-  });
-}
-
 function buildExecutivePen(textures, pbr) {
   const R = SPECS.pen.R; // 0.081 (5.4 mm)
   const barrelR = R;
@@ -1560,17 +1242,22 @@ function buildExecutivePen(textures, pbr) {
   penPoseGroup.add(penInner);
   animRefs.penInner = penInner;
 
-  const goldHardwareMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf2cf7e,
-    metalness: 0.82,
-    roughness: 0.20,
-    emissive: 0x332206,
-    emissiveIntensity: 0.18,
-    bumpMap: pbr.brushedGold.bumpMap,
-    bumpScale: 0.0025,
-    clearcoat: 0.45,
-    envMapIntensity: 2.3
+  const chromeHardwareMat = new THREE.MeshPhysicalMaterial({
+    color: 0xe2e8f0,
+    metalness: 0.94,
+    roughness: 0.16,
+    clearcoat: 0.35,
+    envMapIntensity: 1.9
   });
+
+  const penUvPrintBase = {
+    color: 0xffffff,
+    metalness: 0.06,
+    roughness: 0.28,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 0.9
+  };
 
   const steelTipMat = new THREE.MeshStandardMaterial({
     color: 0xe2e8f0,
@@ -1611,48 +1298,26 @@ function buildExecutivePen(textures, pbr) {
   barrelMesh.receiveShadow = true;
   penInner.add(barrelMesh);
 
-  // Relieve 3D físico multicapa dorado cepillado PBR sobre cuerpo (+Z) — 54 × 8.2 mm
-  const bodyFoilMaps = createGoldFoilMapsFromMask(textures.penBodyGoldMask);
-  const patchLengthY = 54 * MM; // 0.81 (proporción visual fiel a 1701:238 sobre cilindro)
-  const arcAngle = 8.2 / 5.4;   // ~1.5185 rad (8.2 mm de arco sobre D=10.8 mm)
+  // Parche curvo único y plano de impresión UV en el cuerpo (+Z) — 52 × 7.4 mm de arco
+  const patchLengthY = 52 * MM;
+  const arcAngle = 7.4 / 5.4;
+  const barrelPatchGeo = createPenBarrelPatchGeometry(barrelR + 0.0012, patchLengthY, arcAngle, 30, 4);
+  const barrelPatchMat = new THREE.MeshPhysicalMaterial({
+    ...penUvPrintBase,
+    map: textures.penBarrel
+  });
+  const barrelPatchMesh = new THREE.Mesh(barrelPatchGeo, barrelPatchMat);
+  barrelPatchMesh.position.y = 0.16; // Centrado en cuerpo superior
+  penInner.add(barrelPatchMesh);
 
-  const bodyShadowGeo = createPenBarrelPatchGeometry(
-    barrelR + 0.0005,
-    patchLengthY * 1.012,
-    arcAngle * 1.028,
-    30,
-    4
-  );
-  const bodyShadowMesh = new THREE.Mesh(
-    bodyShadowGeo,
-    createEmbossedShadowMaterial(bodyFoilMaps.shadowAlphaMap)
-  );
-  bodyShadowMesh.position.y = 0.16 - 0.0012;
-  penInner.add(bodyShadowMesh);
-
-  const bodyFlankMat = createEmbossedFlankMaterial(bodyFoilMaps.alphaMap);
-  const bodyTopMat = createEmbossedGoldMaterial(pbr, bodyFoilMaps);
-  const bodyLayers = 5;
-  for (let i = 0; i < bodyLayers; i++) {
-    const t = i / (bodyLayers - 1);
-    const layerR = barrelR + THREE.MathUtils.lerp(0.0014, 0.0068, t);
-    const layerGeo = createPenBarrelPatchGeometry(layerR, patchLengthY, arcAngle, 30, 4);
-    const layerMesh = new THREE.Mesh(
-      layerGeo,
-      i === bodyLayers - 1 ? bodyTopMat : bodyFlankMat
-    );
-    layerMesh.position.y = 0.16; // Centrado en cuerpo superior
-    penInner.add(layerMesh);
-  }
-
-  // Anillo central oro champán cepillado (y: -0.390 .. -0.345)
+  // Anillo central cromo / acero cepillado (y: -0.390 .. -0.345)
   const centerRingPoints = [
     new THREE.Vector2(R * 0.99, -0.392),
     new THREE.Vector2(R * 1.028, -0.382),
     new THREE.Vector2(R * 1.028, -0.355),
     new THREE.Vector2(R * 0.99, -0.345)
   ];
-  const centerRing = new THREE.Mesh(new THREE.LatheGeometry(centerRingPoints, 64), goldHardwareMat);
+  const centerRing = new THREE.Mesh(new THREE.LatheGeometry(centerRingPoints, 64), chromeHardwareMat);
   centerRing.castShadow = true;
   penInner.add(centerRing);
 
@@ -1668,26 +1333,26 @@ function buildExecutivePen(textures, pbr) {
   gripMesh.receiveShadow = true;
   penInner.add(gripMesh);
 
-  // Dos aros metálicos finos decorativos oro champán en el grip
+  // Dos aros metálicos finos decorativos cromados en el grip
   [-0.74, -0.46].forEach((ringY) => {
     const rAt = ringY < -0.6 ? R * 0.975 : R * 1.006;
     const accent = new THREE.Mesh(
       new THREE.TorusGeometry(rAt, 0.0045, 10, 48),
-      goldHardwareMat
+      chromeHardwareMat
     );
     accent.rotation.x = Math.PI / 2;
     accent.position.y = ringY;
     penInner.add(accent);
   });
 
-  // Cono metálico oro champán de la punta (y: -1.065 .. -0.825, 16 mm)
+  // Cono metálico cromado de la punta (y: -1.065 .. -0.825, 16 mm)
   const conePoints = [
     new THREE.Vector2(0.015, -1.065),
     new THREE.Vector2(0.023, -1.055),
     new THREE.Vector2(R * 0.86, -0.825),
     new THREE.Vector2(0, -0.825)
   ];
-  const coneMesh = new THREE.Mesh(new THREE.LatheGeometry(conePoints, 64), goldHardwareMat);
+  const coneMesh = new THREE.Mesh(new THREE.LatheGeometry(conePoints, 64), chromeHardwareMat);
   coneMesh.castShadow = true;
   penInner.add(coneMesh);
 
@@ -1707,14 +1372,14 @@ function buildExecutivePen(textures, pbr) {
   penInner.add(tipGroup);
   animRefs.penTipGroup = tipGroup;
 
-  // Corona superior oro champán + botón pulsador (clicker)
+  // Corona superior cromada + botón pulsador (clicker)
   const crownPoints = [
     new THREE.Vector2(R * 0.94, 0.855),
     new THREE.Vector2(R * 0.955, 0.875),
     new THREE.Vector2(R * 0.91, 0.955),
     new THREE.Vector2(0.044, 0.955)
   ];
-  const crownMesh = new THREE.Mesh(new THREE.LatheGeometry(crownPoints, 64), goldHardwareMat);
+  const crownMesh = new THREE.Mesh(new THREE.LatheGeometry(crownPoints, 64), chromeHardwareMat);
   crownMesh.castShadow = true;
   penInner.add(crownMesh);
 
@@ -1725,18 +1390,18 @@ function buildExecutivePen(textures, pbr) {
     new THREE.Vector2(0.040, 1.065),
     new THREE.Vector2(0, 1.068)
   ];
-  const clickerMesh = new THREE.Mesh(new THREE.LatheGeometry(clickerPoints, 48), goldHardwareMat);
+  const clickerMesh = new THREE.Mesh(new THREE.LatheGeometry(clickerPoints, 48), chromeHardwareMat);
   clickerMesh.castShadow = true;
   clickerGroup.add(clickerMesh);
   penInner.add(clickerGroup);
   animRefs.penClickerGroup = clickerGroup;
 
-  // Clip ejecutivo oro champán en cara opuesta (-Z) + inserto azul marino + lámina dorada 25 × 4 mm
+  // Clip ejecutivo cromado en cara opuesta (-Z) + inserto azul marino + placa plana UV 25 × 4 mm
   const clipGroup = new THREE.Group();
   // Anillo base de sujeción bajo la corona
   const clipCollar = new THREE.Mesh(
     new THREE.CylinderGeometry(R * 0.975, R * 0.975, 0.036, 48),
-    goldHardwareMat
+    chromeHardwareMat
   );
   clipCollar.position.y = 0.872;
   clipGroup.add(clipCollar);
@@ -1751,54 +1416,38 @@ function buildExecutivePen(textures, pbr) {
   ]);
   const armGeo = new THREE.TubeGeometry(armCurve, 32, 0.012, 8, false);
   armGeo.scale(2.6, 1, 0.62);
-  const armMesh = new THREE.Mesh(armGeo, goldHardwareMat);
+  const armMesh = new THREE.Mesh(armGeo, chromeHardwareMat);
   armMesh.castShadow = true;
   clipGroup.add(armMesh);
 
-  // Marco metálico oro champán del clip
+  // Marco metálico cromado del clip
   const clipBarW = 4.5 * MM;
   const clipBarH = 26.2 * MM;
   const clipBar = new THREE.Mesh(
     new THREE.BoxGeometry(clipBarW, clipBarH, 0.016),
-    goldHardwareMat
+    chromeHardwareMat
   );
   clipBar.position.set(0, 0.535, -R - 0.040);
   clipBar.castShadow = true;
   clipGroup.add(clipBar);
 
-  // Cara azul marino anodizado satinado (#08233f) debajo del logo dorado en el clip
+  // Cara azul marino anodizado satinado (#08233f) como base del clip
+  const clipInlayZ = -R - 0.0484;
   const clipInlayGeo = new THREE.PlaneGeometry(4.08 * MM, 25.2 * MM);
   clipInlayGeo.rotateY(Math.PI);
   const clipInlayMesh = new THREE.Mesh(clipInlayGeo, anodizedMat);
-  clipInlayMesh.position.set(0, 0.535, -R - 0.0484);
+  clipInlayMesh.position.set(0, 0.535, clipInlayZ);
   clipGroup.add(clipInlayMesh);
 
-  // Relieve 3D físico multicapa dorado cepillado PBR sobre clip (25 × 4 mm, +0.0055 de altura)
-  const clipInlayZ = -R - 0.0484;
-  const clipFoilMaps = createGoldFoilMapsFromMask(textures.penClipGoldMask);
-
-  const clipShadowGeo = createPenClipPlaqueGeometry(4.12 * MM, 25.3 * MM);
-  const clipShadowMesh = new THREE.Mesh(
-    clipShadowGeo,
-    createEmbossedShadowMaterial(clipFoilMaps.shadowAlphaMap)
-  );
-  clipShadowMesh.position.set(0, 0.535 - 0.0008, clipInlayZ - 0.0004);
-  clipGroup.add(clipShadowMesh);
-
+  // Placa plana única de impresión UV sobre clip (25 × 4 mm)
   const plaqueGeo = createPenClipPlaqueGeometry(4 * MM, 25 * MM);
-  const clipFlankMat = createEmbossedFlankMaterial(clipFoilMaps.alphaMap);
-  const clipTopMat = createEmbossedGoldMaterial(pbr, clipFoilMaps);
-  const clipLayers = 5;
-  for (let i = 0; i < clipLayers; i++) {
-    const t = i / (clipLayers - 1);
-    const zOffset = THREE.MathUtils.lerp(0.0012, 0.0055, t);
-    const layerMesh = new THREE.Mesh(
-      plaqueGeo,
-      i === clipLayers - 1 ? clipTopMat : clipFlankMat
-    );
-    layerMesh.position.set(0, 0.535, clipInlayZ - zOffset);
-    clipGroup.add(layerMesh);
-  }
+  const plaqueMat = new THREE.MeshPhysicalMaterial({
+    ...penUvPrintBase,
+    map: textures.penClip
+  });
+  const plaqueMesh = new THREE.Mesh(plaqueGeo, plaqueMat);
+  plaqueMesh.position.set(0, 0.535, clipInlayZ - 0.0012);
+  clipGroup.add(plaqueMesh);
 
   penInner.add(clipGroup);
 }
@@ -1826,15 +1475,15 @@ const poseAnim = {
 function getBaseCameraPreset(product, view) {
   if (product === 'pen') {
     if (view === 'back' || view === 'spine') {
-      // Inspección directa del clip trasero en pose diagonal (-32°)
-      return { pos: [0.10, 1.56, -1.88], target: [0.24, 1.50, 0] };
+      // Inspección directa del clip horizontal (500 | QUINTO CENTENARIO DE LA CIUDAD)
+      return { pos: [0.22, 0.84, -1.95], target: [0.30, 0.72, 0] };
     }
     if (view === 'front') {
-      // Primer plano macro del relieve dorado en pose diagonal (-32°)
-      return { pos: [0.14, 1.30, 1.98], target: [0.08, 1.28, 0] };
+      // Primer plano horizontal del cuerpo (CORO en ocre corporativo)
+      return { pos: [0.06, 0.78, 2.05], target: [0.06, 0.72, 0] };
     }
-    // Pose hero diagonal (-32°) macro de catálogo con lectura vertical directa de C-O-R-O / — / 5-0-0
-    return { pos: [0.64, 1.40, 3.22], target: [0.02, 1.15, 0] };
+    // Pose horizontal elegante de catálogo (studio / pen)
+    return { pos: [0.35, 1.08, 2.55], target: [0.05, 0.72, 0] };
   }
 
   switch (view) {
@@ -1874,9 +1523,7 @@ function adaptCameraForViewport(preset, product, view) {
 
   if (aspect < 1.0) {
     let distScale = 1.0;
-    if (product === 'pen') {
-      distScale = THREE.MathUtils.clamp(0.84 / aspect, 1.05, 1.52);
-    } else if (view === 'pen') {
+    if (product === 'pen' || view === 'pen') {
       distScale = THREE.MathUtils.clamp(0.98 / aspect, 1.05, 1.78);
     } else if (view === 'interior') {
       distScale = THREE.MathUtils.clamp(1.12 / aspect, 1.15, 2.05);
@@ -2194,20 +1841,16 @@ async function init() {
       exteriorBack,
       interiorLeft,
       interiorRight,
-      penBody,
-      penClip,
-      penBodyGoldMask,
-      penClipGoldMask
+      penBarrel,
+      penClip
     ] = await Promise.all([
       loadColorTexture('textures/tapa_frontal_anillada.png?v=2'),
       loadColorTexture('textures/tapa_dura_lomo.png?v=2'),
       loadColorTexture('textures/contraportada_anillada.png?v=2'),
       loadColorTexture('textures/tapa_dura_contraportada.png?v=2'),
       loadColorTexture('textures/tapa_dura_portada.png?v=2'),
-      loadColorTexture('textures/boligrafo_cuerpo.png?v=4'),
-      loadColorTexture('textures/boligrafo_clip.png?v=4'),
-      loadColorTexture('textures/boligrafo_cuerpo_gold_mask.png?v=4', THREE.NoColorSpace),
-      loadColorTexture('textures/boligrafo_clip_gold_mask.png?v=4', THREE.NoColorSpace)
+      loadColorTexture('textures/boligrafo_cuerpo.png?v=6'),
+      loadColorTexture('textures/boligrafo_clip.png?v=6')
     ]);
 
     const textures = {
@@ -2216,10 +1859,8 @@ async function init() {
       exteriorBack,
       interiorLeft,
       interiorRight,
-      penBody,
-      penClip,
-      penBodyGoldMask,
-      penClipGoldMask
+      penBarrel,
+      penClip
     };
 
     const pbr = {
@@ -2229,8 +1870,7 @@ async function init() {
       innerPage: createInnerPageTexture(),
       anodized: createAnodizedMetalTexture(),
       grip: createGripTexture(),
-      headband: createHeadbandTexture(),
-      brushedGold: createBrushedGoldTextures()
+      headband: createHeadbandTexture()
     };
 
     buildHardcoverBook(textures, pbr);
@@ -2298,7 +1938,7 @@ async function init() {
         animRefs.penClickerGroup.position.y = -poseAnim.penClickT * (3 * MM);
       }
 
-      // 4. Interpolación entre Pose Kit (en suelo) y Pose Macro Solo Bolígrafo (-32° vertical elegante)
+      // 4. Interpolación entre Pose Kit (en suelo) y Pose Macro Solo Bolígrafo (horizontal elegante)
       const targetPenMode = state.product === 'pen' ? 1 : 0;
       poseAnim.penModeT = THREE.MathUtils.lerp(
         poseAnim.penModeT,
@@ -2310,16 +1950,16 @@ async function init() {
       const hoverOffset = m * Math.sin(elapsed * 1.45) * 0.028;
       penPoseGroup.position.set(
         THREE.MathUtils.lerp(1.32, 0.0, m),
-        THREE.MathUtils.lerp(0.092, 1.15 + hoverOffset, m),
+        THREE.MathUtils.lerp(0.092, 0.72 + hoverOffset, m),
         THREE.MathUtils.lerp(0.68, 0.0, m)
       );
       penPoseGroup.rotation.set(
-        THREE.MathUtils.lerp(0.0, 0.06, m),
-        THREE.MathUtils.lerp(0.24, 0.05, m),
-        THREE.MathUtils.lerp(-Math.PI / 2, THREE.MathUtils.degToRad(-32), m)
+        THREE.MathUtils.lerp(0.0, 0.05, m),
+        THREE.MathUtils.lerp(0.24, 0.04, m),
+        -Math.PI / 2
       );
       if (animRefs.penInner) {
-        // Ángulo negativo inclina la cara +Z hacia +Y/cámara para lucir el relieve dorado en vista Estudio
+        // Ángulo negativo inclina la cara +Z hacia +Y/cámara para lucir CORO en vista Estudio del Kit
         animRefs.penInner.rotation.y = THREE.MathUtils.lerp(-0.44, 0.0, m);
       }
 
