@@ -62,6 +62,10 @@ const btnShowUI = document.getElementById('btn-show-ui');
 const btnHideUI = document.getElementById('btn-hide-ui');
 const btnCapture = document.getElementById('btn-capture');
 const productSubtitle = document.getElementById('product-subtitle');
+const controlDock = document.getElementById('control-dock');
+const btnMobileControls = document.getElementById('btn-mobile-controls');
+const mobileControlsLabel = document.getElementById('mobile-controls-label');
+const interactionHint = document.getElementById('interaction-hint');
 const sliderOpen = document.getElementById('slider-open');
 const openValue = document.getElementById('open-value');
 const openControlWrap = document.getElementById('open-control-wrap');
@@ -76,6 +80,10 @@ const lightButtons = Array.from(document.querySelectorAll('[data-light]'));
 // ============================================================================
 // Renderer, Escena y Cámara
 // ============================================================================
+function isMobileViewport() {
+  return window.innerWidth <= 768;
+}
+
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
@@ -83,7 +91,7 @@ const renderer = new THREE.WebGLRenderer({
   preserveDrawingBuffer: true,
   powerPreference: 'high-performance'
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileViewport() ? 1.75 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -97,7 +105,7 @@ const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(
   38,
-  window.innerWidth / window.innerHeight,
+  window.innerWidth / Math.max(window.innerHeight, 1),
   0.05,
   60
 );
@@ -108,9 +116,13 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.065;
 controls.rotateSpeed = 0.78;
 controls.zoomSpeed = 0.9;
-controls.panSpeed = 0.65;
+controls.enablePan = false;
+controls.touches = {
+  ONE: THREE.TOUCH.ROTATE,
+  TWO: THREE.TOUCH.DOLLY_ROTATE
+};
 controls.minDistance = 1.05;
-controls.maxDistance = 12.5;
+controls.maxDistance = 16;
 controls.maxPolarAngle = Math.PI * 0.492; // Evita sumergirse bajo el suelo de estudio
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.55;
@@ -174,7 +186,8 @@ scene.add(hemiLight);
 const keyLight = new THREE.DirectionalLight(0xfff4e6, 2.45);
 keyLight.position.set(-4.2, 6.4, 5.2);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(2048, 2048);
+const initialShadowSize = isMobileViewport() ? 1024 : 2048;
+keyLight.shadow.mapSize.set(initialShadowSize, initialShadowSize);
 keyLight.shadow.camera.near = 1.0;
 keyLight.shadow.camera.far = 18.0;
 keyLight.shadow.camera.left = -4.2;
@@ -1428,7 +1441,7 @@ const poseAnim = {
   penModeT: 0 // 0 = pose junto a agenda, 1 = pose macro centrado
 };
 
-function getCameraPreset(product, view) {
+function getBaseCameraPreset(product, view) {
   if (product === 'pen') {
     if (view === 'back' || view === 'spine') {
       // Inspección directa del clip trasero (plaqueMesh centrado en x ≈ +0.53)
@@ -1460,6 +1473,44 @@ function getCameraPreset(product, view) {
     default:
       return { pos: [1.65, 2.35, 5.45], target: [0.12, 1.48, 0.05] };
   }
+}
+
+function adaptCameraForViewport(preset, product, view) {
+  const w = window.innerWidth;
+  const h = Math.max(window.innerHeight, 1);
+  const aspect = w / h;
+  const isMobile = w <= 768;
+
+  const baseTarget = new THREE.Vector3(...preset.target);
+  const target = baseTarget.clone();
+  const pos = new THREE.Vector3(...preset.pos);
+
+  if (isMobile && aspect < 1.0) {
+    target.y -= product === 'pen' ? 0.16 : 0.34;
+  }
+
+  if (aspect < 1.0) {
+    let distScale = 1.0;
+    if (product === 'pen' || view === 'pen') {
+      distScale = THREE.MathUtils.clamp(0.98 / aspect, 1.05, 1.78);
+    } else if (view === 'interior') {
+      distScale = THREE.MathUtils.clamp(1.12 / aspect, 1.15, 2.05);
+    } else {
+      distScale = THREE.MathUtils.clamp(0.95 / aspect, 1.05, 1.72);
+    }
+
+    const offset = pos.clone().sub(baseTarget).multiplyScalar(distScale);
+    pos.copy(target).add(offset);
+  }
+
+  return {
+    pos: [pos.x, pos.y, pos.z],
+    target: [target.x, target.y, target.z]
+  };
+}
+
+function getCameraPreset(product, view) {
+  return adaptCameraForViewport(getBaseCameraPreset(product, view), product, view);
 }
 
 function transitionCameraTo(product, view, immediate = false) {
@@ -1524,6 +1575,16 @@ function updateViewButtons(activeView) {
   viewButtons.forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.view === activeView);
   });
+
+  if (isMobileViewport()) {
+    const activeBtn = viewButtons.find((btn) => btn.dataset.view === activeView);
+    const container = activeBtn?.parentElement;
+    if (activeBtn && container) {
+      const scrollLeft =
+        activeBtn.offsetLeft - container.clientWidth / 2 + activeBtn.clientWidth / 2;
+      container.scrollTo({ left: Math.max(0, scrollLeft), behavior: 'smooth' });
+    }
+  }
 }
 
 function setOpenAngle(deg) {
@@ -1639,6 +1700,32 @@ btnShowUI.addEventListener('click', () => {
 
 btnCapture.addEventListener('click', captureHighResPNG);
 
+if (btnMobileControls && controlDock) {
+  btnMobileControls.addEventListener('click', () => {
+    const isOpen = controlDock.classList.toggle('controls-open');
+    btnMobileControls.setAttribute('aria-expanded', String(isOpen));
+    if (mobileControlsLabel) {
+      mobileControlsLabel.textContent = isOpen ? 'Controles ▾' : 'Controles ▴';
+    }
+  });
+}
+
+function dismissTouchHint() {
+  if (interactionHint && !interactionHint.classList.contains('is-dismissed')) {
+    interactionHint.classList.add('is-dismissed');
+  }
+}
+canvas.addEventListener('touchstart', dismissTouchHint, { once: true, passive: true });
+canvas.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType === 'touch') {
+      dismissTouchHint();
+    }
+  },
+  { passive: true }
+);
+
 // Pausar giro automático al arrastrar manualmente y cancelar transición de cámara
 controls.addEventListener('start', () => {
   cameraAnim.active = false;
@@ -1653,14 +1740,63 @@ canvas.addEventListener('dblclick', () => {
   setView(targetView);
 });
 
-window.addEventListener('resize', () => {
+let resizeTimer = null;
+let lastViewportIsPortrait = window.innerWidth < window.innerHeight;
+let lastViewportIsMobile = isMobileViewport();
+
+function handleViewportChange(forceReframe = false) {
   const w = window.innerWidth;
-  const h = window.innerHeight;
+  const h = Math.max(window.innerHeight, 1);
+  const isMobile = isMobileViewport();
+  const isPortrait = w < h;
+
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2));
   renderer.setSize(w, h, false);
-});
+
+  const targetShadowSize = isMobile ? 1024 : 2048;
+  if (keyLight.shadow.mapSize.width !== targetShadowSize) {
+    keyLight.shadow.mapSize.set(targetShadowSize, targetShadowSize);
+    if (keyLight.shadow.map) {
+      keyLight.shadow.map.dispose();
+      keyLight.shadow.map = null;
+    }
+  }
+
+  if (
+    forceReframe ||
+    isPortrait !== lastViewportIsPortrait ||
+    isMobile !== lastViewportIsMobile
+  ) {
+    lastViewportIsPortrait = isPortrait;
+    lastViewportIsMobile = isMobile;
+    const adapted = adaptCameraForViewport(
+      getBaseCameraPreset(state.product, state.view),
+      state.product,
+      state.view
+    );
+    cameraAnim.startPos.copy(camera.position);
+    cameraAnim.startTarget.copy(controls.target);
+    cameraAnim.endPos.set(...adapted.pos);
+    cameraAnim.endTarget.set(...adapted.target);
+    cameraAnim.progress = 0;
+    cameraAnim.active = true;
+  }
+}
+
+function scheduleViewportChange(forceReframe = false) {
+  if (resizeTimer !== null) {
+    clearTimeout(resizeTimer);
+  }
+  resizeTimer = setTimeout(() => {
+    resizeTimer = null;
+    handleViewportChange(forceReframe);
+  }, 120);
+}
+
+window.addEventListener('resize', () => scheduleViewportChange(false));
+window.addEventListener('orientationchange', () => scheduleViewportChange(true));
 
 // ============================================================================
 // Inicialización y Loop de Renderizado

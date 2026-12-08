@@ -29,6 +29,7 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
@@ -36,13 +37,16 @@ body {
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background-color: var(--bg-deep);
   color: var(--text-primary);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
 
@@ -60,7 +64,8 @@ body {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   display: block;
   z-index: 1;
   touch-action: none;
@@ -306,6 +311,31 @@ body {
   color: var(--text-muted);
   letter-spacing: 0.02em;
   pointer-events: none;
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+.interaction-hint.is-dismissed {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.label-desktop,
+.hint-desktop {
+  display: inline;
+}
+
+.label-mobile,
+.hint-mobile,
+.mobile-controls-btn {
+  display: none;
+}
+
+.dock-controls-drawer {
+  display: block;
+}
+
+.dock-controls-drawer-inner {
+  min-height: 0;
 }
 
 /* Dock inferior flotante */
@@ -560,46 +590,103 @@ body {
 /* Responsivo móvil */
 @media (max-width: 768px) {
   .ui-layer {
-    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) 12px;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      8px max(10px, env(safe-area-inset-left));
   }
 
   .hud-header {
-    flex-direction: column;
-    gap: 10px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
 
-  .header-actions {
-    width: 100%;
-    justify-content: flex-end;
+  .brand-block {
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
-  .action-btn {
-    padding: 7px 12px;
-    font-size: 12px;
+  .brand-badge {
+    padding: 3px 9px;
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+  }
+
+  .brand-title {
+    font-size: clamp(13.5px, 3.8vw, 17px);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .brand-subtitle {
     font-size: 11.5px;
+    margin-top: 3px;
   }
 
-  .interaction-hint {
+  .header-actions {
+    width: auto;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .action-btn,
+  .btn-restore-ui {
+    min-height: 36px;
+    padding: 6px 11px;
+    font-size: 12px;
+    gap: 6px;
+  }
+
+  .btn-restore-ui {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+  }
+
+  .hint-desktop {
     display: none;
   }
 
+  .hint-mobile {
+    display: inline;
+  }
+
+  .interaction-hint {
+    display: block;
+    margin-bottom: 7px;
+    padding: 4px 12px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
   .control-dock {
-    padding: 11px 12px;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
     border-radius: 18px;
-    gap: 8px;
+    gap: 7px;
   }
 
   .dock-row {
-    gap: 8px;
+    gap: 6px;
     flex-wrap: nowrap;
   }
 
   .row-label {
-    min-width: 54px;
-    font-size: 10px;
+    display: none;
+  }
+
+  .label-desktop {
+    display: none;
+  }
+
+  .label-mobile {
+    display: inline;
+  }
+
+  .dock-row-products {
+    justify-content: space-between;
+    align-items: center;
   }
 
   .pill-group {
@@ -607,26 +694,107 @@ body {
     overflow-x: auto;
     scrollbar-width: none;
     -ms-overflow-style: none;
-    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 1px;
   }
 
   .pill-group::-webkit-scrollbar {
     display: none;
   }
 
+  .product-pills {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 5px;
+  }
+
+  .view-chips {
+    width: 100%;
+    gap: 6px;
+  }
+
   .pill-btn {
-    padding: 6px 11px;
+    min-height: 32px;
+    padding: 6px 10px;
     font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .pill-btn-subtle {
+    padding: 5px 11px;
+    font-size: 12px;
+  }
+
+  .mobile-controls-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-height: 32px;
+    padding: 5px 10px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(124, 214, 234, 0.34);
+    background: rgba(45, 159, 184, 0.16);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .dock.controls-open .mobile-controls-btn {
+    background: rgba(232, 139, 46, 0.26);
+    border-color: rgba(232, 139, 46, 0.56);
+    color: #ffffff;
+  }
+
+  .dock-controls-drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    pointer-events: none;
+    transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  }
+
+  .dock-controls-drawer-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .dock.controls-open .dock-controls-drawer {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .dock-row-controls {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
+    padding-top: 8px;
+    margin-top: 2px;
   }
 
   .slider-control {
     min-width: 0;
+    flex: 1 1 auto;
+    gap: 10px;
+  }
+
+  .range-input {
+    height: 8px;
+  }
+
+  .range-input::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  .range-input::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
   }
 
   .control-actions {
@@ -635,15 +803,32 @@ body {
   }
 
   .lighting-control {
-    padding-left: 8px;
+    padding: 3px 4px;
+    min-height: 34px;
   }
 
   .lighting-label {
     display: none;
   }
 
+  .seg-btn {
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+
   .toggle-btn {
+    min-height: 34px;
     padding: 6px 10px;
     font-size: 11.5px;
+  }
+}
+
+@media (max-width: 640px) {
+  .brand-subtitle {
+    display: none;
+  }
+
+  .action-btn {
+    padding: 6px 10px;
   }
 }

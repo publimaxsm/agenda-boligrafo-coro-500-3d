@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Unbounded:wght@600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3" />
   <script type="importmap">
     {
       "imports": {
@@ -69,7 +69,8 @@
             <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
             <circle cx="12" cy="13" r="4" />
           </svg>
-          <span>Captura HD</span>
+          <span class="label-desktop">Captura HD</span>
+          <span class="label-mobile">HD</span>
         </button>
         <button id="btn-hide-ui" class="action-btn" type="button" title="Ocultar controles para vista limpia">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -77,36 +78,50 @@
             <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
             <line x1="1" y1="1" x2="23" y2="23" />
           </svg>
-          <span>Ocultar UI</span>
+          <span class="label-desktop">Ocultar UI</span>
+          <span class="label-mobile">UI</span>
         </button>
       </div>
     </header>
 
-    <div class="interaction-hint" aria-hidden="true">
-      Arrastra para orbitar · Rueda o pellizco para zoom · Doble clic para restablecer
+    <div id="interaction-hint" class="interaction-hint" aria-hidden="true">
+      <span class="hint-desktop">Arrastra para orbitar · Rueda o pellizco para zoom · Doble clic para restablecer</span>
+      <span class="hint-mobile">1 dedo para rotar · 2 dedos para zoom</span>
     </div>
 
-    <footer class="control-dock" role="region" aria-label="Controles del visor 3D">
+    <footer id="control-dock" class="control-dock dock" role="region" aria-label="Controles del visor 3D">
       <!-- Fila 1: Selector de Producto -->
       <div class="dock-row dock-row-products">
         <span class="row-label">Producto</span>
-        <div class="pill-group" role="tablist" aria-label="Seleccionar producto">
+        <div class="pill-group product-pills" role="tablist" aria-label="Seleccionar producto">
           <button class="pill-btn is-active" data-product="hardcover" type="button" role="tab" aria-selected="true">
-            Kit Tapa Dura
+            <span class="label-desktop">Kit Tapa Dura</span>
+            <span class="label-mobile">Tapa Dura</span>
           </button>
           <button class="pill-btn" data-product="wireo" type="button" role="tab" aria-selected="false">
-            Kit Anillada
+            <span class="label-desktop">Kit Anillada</span>
+            <span class="label-mobile">Anillada</span>
           </button>
           <button class="pill-btn" data-product="pen" type="button" role="tab" aria-selected="false">
-            Solo Bolígrafo
+            <span class="label-desktop">Solo Bolígrafo</span>
+            <span class="label-mobile">Bolígrafo</span>
           </button>
         </div>
+        <button
+          id="btn-mobile-controls"
+          class="mobile-controls-btn"
+          type="button"
+          aria-expanded="false"
+          aria-controls="dock-controls-drawer"
+        >
+          <span id="mobile-controls-label">Controles ▴</span>
+        </button>
       </div>
 
       <!-- Fila 2: Vistas de Cámara -->
       <div class="dock-row dock-row-views">
         <span class="row-label">Vista</span>
-        <div class="pill-group" role="group" aria-label="Vistas de cámara">
+        <div class="pill-group view-chips" role="group" aria-label="Vistas de cámara">
           <button class="pill-btn pill-btn-subtle is-active" data-view="studio" type="button">Estudio</button>
           <button class="pill-btn pill-btn-subtle" data-view="front" type="button">Portada</button>
           <button class="pill-btn pill-btn-subtle" data-view="interior" type="button">Interior</button>
@@ -116,48 +131,52 @@
         </div>
       </div>
 
-      <!-- Fila 3: Controles Maleables -->
-      <div class="dock-row dock-row-controls">
-        <div id="open-control-wrap" class="slider-control">
-          <label for="slider-open" class="slider-label">
-            <span>Abrir agenda</span>
-            <output id="open-value" for="slider-open">0°</output>
-          </label>
-          <input
-            id="slider-open"
-            class="range-input"
-            type="range"
-            min="0"
-            max="145"
-            step="1"
-            value="0"
-          />
-        </div>
+      <!-- Fila 3: Bandeja plegable de controles -->
+      <div id="dock-controls-drawer" class="dock-controls-drawer">
+        <div class="dock-controls-drawer-inner">
+          <div class="dock-row dock-row-controls">
+            <div id="open-control-wrap" class="slider-control">
+              <label for="slider-open" class="slider-label">
+                <span>Abrir agenda</span>
+                <output id="open-value" for="slider-open">0°</output>
+              </label>
+              <input
+                id="slider-open"
+                class="range-input"
+                type="range"
+                min="0"
+                max="145"
+                step="1"
+                value="0"
+              />
+            </div>
 
-        <div class="control-actions">
-          <button id="btn-pen-click" class="toggle-btn" type="button" aria-pressed="false">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span id="pen-click-label">Accionar bolígrafo</span>
-          </button>
+            <div class="control-actions">
+              <button id="btn-pen-click" class="toggle-btn" type="button" aria-pressed="false">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span id="pen-click-label">Accionar bolígrafo</span>
+              </button>
 
-          <div class="lighting-control" aria-label="Preset de iluminación">
-            <span class="lighting-label">Iluminación</span>
-            <div class="segmented-group">
-              <button class="seg-btn is-active" data-light="studio" type="button">Estudio</button>
-              <button class="seg-btn" data-light="dramatic" type="button">Dramática</button>
-              <button class="seg-btn" data-light="soft" type="button">Suave</button>
+              <div class="lighting-control" aria-label="Preset de iluminación">
+                <span class="lighting-label">Iluminación</span>
+                <div class="segmented-group">
+                  <button class="seg-btn is-active" data-light="studio" type="button">Estudio</button>
+                  <button class="seg-btn" data-light="dramatic" type="button">Dramática</button>
+                  <button class="seg-btn" data-light="soft" type="button">Suave</button>
+                </div>
+              </div>
+
+              <button id="btn-autorotate" class="toggle-btn is-active" type="button" aria-pressed="true">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span>Giro auto</span>
+              </button>
             </div>
           </div>
-
-          <button id="btn-autorotate" class="toggle-btn is-active" type="button" aria-pressed="true">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span>Giro auto</span>
-          </button>
         </div>
       </div>
     </footer>
   </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=3"></script>
 </body>
 </html>
